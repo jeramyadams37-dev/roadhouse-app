@@ -20,16 +20,16 @@ jobs:
       - name: Check out the repo
         uses: actions/checkout@v4
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - name: Set up Java 17 (Temurin)
+      - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       # The ubuntu-latest runner ships the Android SDK pre-installed
       # (ANDROID_HOME / ANDROID_SDK_ROOT already point at it), so use
@@ -37,7 +37,7 @@ jobs:
       # printed the SDK license agreement and then failed, skipping
       # every later step. Here we only accept the licenses and, if
       # they are missing, install the platform and build-tools the
-      # Capacitor 6 / AGP 8 build compiles against.
+      # Capacitor 8 / AGP 8.13 build compiles against.
       - name: Set up the Android SDK (pre-installed on the runner)
         run: |
           set -e
@@ -48,8 +48,8 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-            if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
-              "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+            if [ ! -d "$ANDROID_HOME/platforms/android-36" ] || [ ! -d "$ANDROID_HOME/build-tools/36.0.0" ]; then
+              "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
             fi
           fi
           ls "$ANDROID_HOME/platforms"
