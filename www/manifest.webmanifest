@@ -1,0 +1,25 @@
+{
+ "name": "RoadHouse",
+ "short_name": "RoadHouse",
+ "description": "Free driver community: check pay per mile, chat, and find your crew.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#161210",
+ "theme_color": "#161210",
+ "icons": [
+  {
+   "src": "../icon/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "../icon/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
