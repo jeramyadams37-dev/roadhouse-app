@@ -18,5 +18,5 @@
     "open:android": "npx cap open android",
     "sync": "npx cap sync android"
   },
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
