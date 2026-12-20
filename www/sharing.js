@@ -28,6 +28,11 @@
    location exposure. Full map integration in the REAL app
    source is still the builder-route item in PHASE1-NOTES.md.
 
+   Tour + How-To (Dec 20, 2026): a step-by-step guided tour
+   (TOUR_STEPS) and a permanent How-To section (HOWTO cards,
+   plus Your safety / Your privacy) — see the block above
+   mainUi(). First-visit tour prompt fires once only.
+
    Phase 4 push: the panel registers this device's FCM token
    with locRegisterPushToken (general registration, keyed by
    driverId — no fleet membership needed) whenever a token is
@@ -200,6 +205,7 @@
     mapPts = [];
     if (!driverId) { line("Sign in to RoadHouse first, then reopen this panel."); return; }
     line("Signed in as " + (displayName || driverId));
+    tourEntry();
     tryRegisterPushToken();
     act("locMyConsent", {}).then(function (r) {
       if (!r.consent) {
@@ -214,7 +220,258 @@
     }).catch(function (e) { err("Backend: " + e.message); });
   }
 
+  /* ================= Guided tour + How-To (Dec 20, 2026) ======
+     Jeramy's requirement: the tour must really DETAIL and INFORM,
+     with clear, easy how-to steps in plain driver language (the
+     legal wording stays in the consent screens, not here).
+     - "❓ How it works / Take the tour" entry sits at the TOP of
+       the panel (added in render(), before everything else).
+     - First visit only: a one-time banner offers the tour.
+       Dismiss it once and it never comes back (rh.loc.tourPrompted).
+     - The tour is one step per screen: headline + 2-3 plain
+       sentences + the REAL button named, with a "Show me the
+       button" action that hides the tour card, scrolls to that
+       button in the panel and flashes it, then brings the tour
+       back. Next / Back / Skip + progress dots throughout.
+     - The permanent How-To section (howToUi, top of mainUi) is
+       one expandable card per feature with numbered steps, plus
+       "Your safety" and "Your privacy" cards. */
+  var TOUR_STEPS = [
+    { icon: "👋", title: "Welcome to RoadHouse Sharing",
+      text: "Sharing lets drivers you trust see where you are while you're out working — your fleet, or drivers you've befriended here. Nothing is on until you turn it on, and you stay in control the whole time.",
+      target: null },
+    { icon: "🔒", title: "Only your people — never public",
+      text: "There are no public pins and no strangers on a map. Only befriended drivers you've switched on, and fleets you've switched on, can ever see you. If somebody isn't on your list, they see nothing.",
+      target: "Who can see me right now" },
+    { icon: "🎯", title: "You pick how exact",
+      text: "For each friend you choose Approximate (they see the general area, about a mile) or Exact (they see your real spot). Fleets are exact by default, friends approximate — and you can change either one any time.",
+      target: "Precision for" },
+    { icon: "🏠", title: "Your home zone stays private",
+      text: "Set a home zone of about a mile around your house. Inside it, nobody ever sees your exact spot — viewers just see the area marked private, so your home address stays yours.",
+      target: "Set home zone to where I am now" },
+    { icon: "⏱️", title: "Sharing runs on a clock",
+      text: "A sharing session lasts 3 hours. You'll get a reminder before it ends, and at 3 and a half hours it stops on its own — no selection, no sharing. Need longer? Extend it with the extend button: tap once, then tap again to confirm, so it never happens by accident.",
+      target: "Extend +2.5 hours" },
+    { icon: "🛑", title: "End Now — anytime, instantly",
+      text: "The same big button that starts sharing becomes End Now while you're sharing. One tap and your location point is deleted and everyone loses sight of you — no waiting, no asking anyone.",
+      target: "End now" },
+    { icon: "👀", title: "See who looked at your location",
+      text: "RoadHouse keeps a list of who viewed your location, when, and how exact it was. If a name on that list ever surprises you, turn their sharing off or block them — blocking cuts their access instantly.",
+      target: "Who viewed my location" },
+    { icon: "🚨", title: "SOS — help from your people, fast",
+      text: "Press and hold the red SOS button and your exact location goes once to your fleet and the SOS friends you picked. Sent it by mistake? Tap “I'm OK” to call it off. In real danger always call 911 first — RoadHouse is not an emergency service.",
+      target: "HOLD FOR SOS" },
+    { icon: "✅", title: "Check-in timer — a quiet safety net",
+      text: "Start the timer and RoadHouse asks you to tap “I'm OK” every 30 minutes (you can change the timing). Miss a check-in and, after a 10-minute grace period, your chosen friends or fleet get an alert with your last shared spot. Nobody — not even a fleet owner — can make you run it.",
+      target: "Start check-in timer" },
+    { icon: "⚠️", title: "Hazard pins — drivers warning drivers",
+      text: "See a closure, debris, ice, or a wreck? Drop a hazard pin where you are (parked — the app won't let you do it while moving). Other drivers nearby tap “Still there” or “It's clear”, and pins that are cleared or expire come down on their own.",
+      target: "Drop hazard pin where I am" },
+    { icon: "🆘", title: "Help pins — a jump, a tire, a gallon of fuel",
+      text: "Broken down? Drop a help pin — only your friends and fleet can see it. When somebody offers help and you accept them, they alone get your exact vehicle spot. The pin dies on its own after 2 hours, or end it the moment you're rolling.",
+      target: "Drop help pin where my vehicle is" },
+    { icon: "🔧", title: "Mechanics & tow — verified help",
+      text: "The directory lists mobile mechanics and tow operators whose ID, business and insurance have been checked — look for the badge. Share a breakdown pin with ONE of them, message inside the app, and follow their “on my way / arrived / done” updates. You pay them directly; RoadHouse just makes the connection.",
+      target: "Find verified help near me" },
+    { icon: "🚗", title: "Parked-car pin — only on your phone",
+      text: "Big lot, long day? Save where you parked. That pin never leaves this phone — it's not uploaded, not shared, not logged. It stays until you clear it or save a new one.",
+      target: "Save where I parked" },
+    { icon: "🧭", title: "Trip share & ETA share",
+      text: "Trip share lets signed-in friends or fleet you've enabled follow just one trip, then it dies at the trip's end — links don't work for anyone else. In a hurry? ETA share sends only “about 12 minutes away”, figured on your phone — no location goes anywhere at all.",
+      target: "Start a trip share" },
+    { icon: "✅", title: "You're in control",
+      text: "Quick recap: you choose who, you choose how exact, it stops on its own, and End Now always works. RoadHouse stores no route history — just your current point while you share, deleted when the session ends — and your location is never sold. Now you're ready.",
+      target: null }
+  ];
+  var HOWTO = [
+    { title: "📍 How to share your location", steps: [
+      "Open the 📍 Sharing panel (the green pill, bottom right).",
+      "First time only: read the short explanation and tap “I understand — enable sharing setup”.",
+      "Under “Befriended drivers & fleets”, switch on each friend or fleet you want to see you.",
+      "Tap “Start sharing (3 hours)”. Your session runs 3 hours, reminds you before it ends, and hard-stops at 3.5 hours.",
+      "Tap “End now” whenever you're done — your point is deleted on the spot."] },
+    { title: "👥 How to choose who sees you (friends & fleets)", steps: [
+      "To add a friend: type their Driver ID under “Befriended drivers & fleets” and tap “Send friend request”. They must accept — nobody can add you one-way.",
+      "Tap a friend's “Share with…” button to switch sharing on or off for just that person.",
+      "Tap the “Precision for…” button under a friend to switch them between Approximate and Exact.",
+      "Fleets work the same way: one tap on the fleet button switches it on or off.",
+      "Check the live answer any time with “Who can see me right now”."] },
+    { title: "🏠 How to set your home zone", steps: [
+      "Stand at home (or wherever you want the private circle) and tap “Set home zone to where I am now”.",
+      "The zone is about a mile wide and is stored on this phone.",
+      "Start (or restart) sharing — inside the zone, viewers see only the private area, never your exact spot.",
+      "Changed your mind? Tap “Clear home zone”."] },
+    { title: "⏱️ How to extend a session", steps: [
+      "While sharing, tap “Extend +2.5 hours (tap, then confirm)”.",
+      "The button changes to “Tap again to CONFIRM extension” — tap it a second time.",
+      "That two-tap rule is on purpose: an extension can never happen from one stray touch, and everyone who can see you is told."] },
+    { title: "🚨 How to send an SOS", steps: [
+      "Pick your SOS friends first: under the SOS heading, tap the “SOS:” buttons for the friends who should get your alerts (your fleet always gets them).",
+      "In trouble: press and HOLD the red “HOLD FOR SOS” button for a full second until it says your SOS was sent.",
+      "Your exact location goes once to those people — it does not start a sharing session.",
+      "Safe again, or sent it by accident? Tap “I'm OK — cancel my SOS (false alarm)” so everyone knows.",
+      "In real danger, call 911 first. RoadHouse is not an emergency service."] },
+    { title: "✅ How to use the check-in timer", steps: [
+      "Under “Check-in timer”, set how often you'll check in (30 minutes is the standard) and the grace period (10 minutes).",
+      "Tap the friends and/or fleets who should be alerted if you miss one.",
+      "Tap “Start check-in timer”.",
+      "Each time it asks, tap “✅ I'm OK — check in”. That's the whole job.",
+      "Miss one? After the grace period your people get an alert with your last shared spot. Tap “Stop check-in timer” when you no longer need it."] },
+    { title: "⚠️ How to drop & confirm hazard pins", steps: [
+      "Park first — hazard pins are locked out while you're moving, for your safety.",
+      "Pick the type (closure, accident, debris, ice, police, flooding…) under “Hazard pins”.",
+      "Tap “Drop hazard pin where I am”.",
+      "Driving past someone else's pin? Tap “Show hazard pins”, then “Still there” if it's real or “It's clear” if it's gone. Enough “clear” votes take a pin down.",
+      "Pins also expire on their own, so the map never fills with old news."] },
+    { title: "🆘 How to ask for help (help pin)", steps: [
+      "Under “Help pins”, pick what you need: jump, tire, or fuel — and add a short note if it helps.",
+      "Tap “Drop help pin where my vehicle is”. Only your friends and fleet can see it, and only roughly until you accept someone.",
+      "When offers come in, they're listed under your pin. Tap “Accept help from…” for the one you want — only that person gets your exact vehicle spot.",
+      "Tap “End my help pin” when you're rolling again. It also expires by itself after 2 hours."] },
+    { title: "🤝 How to offer help to another driver", steps: [
+      "Tap “Show help pins near me” to see requests from your friends and fleet.",
+      "Tap “Offer to help with pin #…” on the one you can handle.",
+      "Wait for the driver to accept you — that's when their exact vehicle spot opens to you, and only to you.",
+      "Head over, help out, done. The pin closes when they end it."] },
+    { title: "🔧 How to get a mechanic or tow truck", steps: [
+      "Tap “Find verified help near me” under “Mobile mechanics & tow”.",
+      "Look for the badge — it means ID, business and insurance were checked. Prices on a profile are set by the mechanic/tow operator themselves.",
+      "Tap “Share my breakdown pin with…” on the one you pick. Only that business gets your vehicle spot.",
+      "Message them right here in the app (your real number is never shown), and watch for “on my way”, “arrived”, “done”.",
+      "When the job's done, tap “End job pin”. You can leave a review after a real job."] },
+    { title: "🧭 How to share a trip or an ETA", steps: [
+      "Trip share: tap “Start a trip share (signed-in friends/fleet only)”. Only drivers you've enabled, signed in, can open it — forwarding the token to a stranger does nothing.",
+      "End it any time with “End trip share”, or let it die at its set end.",
+      "ETA share: type the minutes (work it out on your phone — a maps app can tell you) and tap “Send ETA share”.",
+      "ETA share sends the minutes and a label only. No location leaves your phone, ever."] },
+    { title: "🚗 How to save where you parked", steps: [
+      "Tap “Save where I parked” under “Parked-car pin”.",
+      "When you need it, open this panel — the pin is listed with an “Open in Maps” link.",
+      "Tap “Clear parked pin” when you drive off, or just save a new spot next time.",
+      "This pin lives only on this phone. Nobody else can see it — not friends, not fleet, not RoadHouse."] }
+  ];
+  var tourIdx = 0, tourCard = null, tourTitle = null, tourText = null,
+      tourBtnLine = null, tourDots = null, tourNext = null, tourBack = null;
+
+  function tourEntry() {
+    // One-time first-visit offer — shown once, never nags.
+    if (!lsGet("rh.loc.tourPrompted", false)) {
+      var banner = el("div", "margin:8px 0;padding:12px;border:1px solid #2e7d32;border-radius:10px;background:#223028;");
+      banner.appendChild(el("div", "font-size:15px;font-weight:700;margin-bottom:4px;", "New here? Take the 2-minute tour 👋"));
+      banner.appendChild(el("div", "font-size:14px;line-height:1.4;", "It walks you through every button in this panel — who can see you, the 3-hour clock, SOS, check-ins, hazard pins, and getting a mechanic — in plain language."));
+      var take = el("button", BTN2 + "background:#2e7d32;color:#fff;", "Take the tour");
+      take.onclick = function () { lsSet("rh.loc.tourPrompted", true); startTour(); };
+      var skip = el("button", BTN2 + "background:#37474f;color:#fff;", "Not now");
+      skip.onclick = function () { lsSet("rh.loc.tourPrompted", true); render(); };
+      banner.appendChild(take); banner.appendChild(skip);
+      body.appendChild(banner);
+    }
+    var done = lsGet("rh.loc.tourDone", false);
+    btn(done ? "❓ How it works — replay the tour" : "❓ How it works / Take the tour", "#2e7d32", function () { startTour(); });
+  }
+  function startTour() {
+    tourIdx = 0;
+    if (tourCard) { tourShowStep(); return; }
+    tourCard = el("div", "position:fixed;left:0;right:0;bottom:0;z-index:10001;background:#141a16;color:#e8f0e8;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.65);border-top:2px solid #2e7d32;");
+    tourDots = el("div", "text-align:center;font-size:12px;letter-spacing:3px;margin-bottom:10px;color:#8fd18f;");
+    tourTitle = el("div", "font-size:19px;font-weight:700;margin-bottom:8px;line-height:1.25;");
+    tourText = el("div", "font-size:16px;line-height:1.5;");
+    tourBtnLine = el("div", "font-size:14px;line-height:1.4;margin-top:10px;color:#c8e6c9;");
+    var nav = el("div", "display:flex;gap:8px;margin-top:14px;");
+    tourBack = el("button", "flex:1;padding:12px;border:0;border-radius:10px;font-size:16px;min-height:48px;cursor:pointer;background:#37474f;color:#fff;", "‹ Back");
+    tourBack.onclick = function () { if (tourIdx > 0) { tourIdx--; tourShowStep(); } };
+    tourNext = el("button", "flex:2;padding:12px;border:0;border-radius:10px;font-size:16px;min-height:48px;cursor:pointer;background:#2e7d32;color:#fff;font-weight:700;", "Next ›");
+    tourNext.onclick = function () {
+      if (tourIdx >= TOUR_STEPS.length - 1) { endTour(true); return; }
+      tourIdx++; tourShowStep();
+    };
+    var skipB = el("button", "flex:1;padding:12px;border:0;border-radius:10px;font-size:16px;min-height:48px;cursor:pointer;background:none;color:#aebfb0;", "Skip");
+    skipB.onclick = function () { endTour(false); };
+    nav.appendChild(tourBack); nav.appendChild(tourNext); nav.appendChild(skipB);
+    tourCard.appendChild(tourDots); tourCard.appendChild(tourTitle);
+    tourCard.appendChild(tourText); tourCard.appendChild(tourBtnLine);
+    tourCard.appendChild(nav);
+    panel.appendChild(tourCard);
+    tourShowStep();
+  }
+  function tourShowStep() {
+    var s = TOUR_STEPS[tourIdx];
+    tourDots.textContent = TOUR_STEPS.map(function (_, i) { return i <= tourIdx ? "●" : "○"; }).join("");
+    tourTitle.textContent = s.icon + " " + s.title + "  (" + (tourIdx + 1) + " of " + TOUR_STEPS.length + ")";
+    tourText.textContent = s.text;
+    tourBtnLine.innerHTML = "";
+    if (s.target) {
+      tourBtnLine.appendChild(document.createTextNode("Look for this button: “" + s.target + "”  "));
+      var show = el("button", "padding:8px 12px;border:1px solid #8fd18f;border-radius:8px;font-size:14px;min-height:40px;cursor:pointer;background:none;color:#8fd18f;", "👀 Show me");
+      show.onclick = function () { tourFlashTarget(s.target); };
+      tourBtnLine.appendChild(show);
+    }
+    tourBack.style.visibility = tourIdx === 0 ? "hidden" : "visible";
+    tourNext.textContent = tourIdx === TOUR_STEPS.length - 1 ? "Done ✓" : "Next ›";
+    tourCard.scrollTop = 0;
+  }
+  function tourFlashTarget(fragment) {
+    // Hide the tour, find the real button in the panel, scroll to
+    // it and flash it, then bring the tour back. If the button
+    // isn't on screen right now (e.g. "End now" while sharing is
+    // off), say so plainly instead of failing silently.
+    tourCard.style.display = "none";
+    var found = null;
+    var bs = panel.querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) {
+      if (bs[i] !== tourNext && bs[i] !== tourBack && bs[i].textContent.indexOf(fragment) >= 0) { found = bs[i]; break; }
+    }
+    if (!found) {
+      line("That button (“" + fragment + "”) appears when it's needed — it isn't on screen right now.");
+      setTimeout(function () { tourCard.style.display = "block"; }, 1600);
+      return;
+    }
+    found.scrollIntoView({ block: "center", behavior: "smooth" });
+    var old = found.style.cssText;
+    found.style.cssText = old + ";outline:4px solid #ffd54f;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,213,79,.35);";
+    setTimeout(function () { found.style.cssText = old; tourCard.style.display = "block"; }, 2600);
+  }
+  function endTour(finished) {
+    if (finished) lsSet("rh.loc.tourDone", true);
+    lsSet("rh.loc.tourPrompted", true);
+    if (tourCard) { tourCard.remove(); tourCard = null; }
+    render();
+  }
+  function howCard(title, lines, numbered) {
+    var wrap = el("div", "margin:6px 0;border:1px solid #3a4a3f;border-radius:10px;overflow:hidden;");
+    var hd = el("button", "display:block;width:100%;text-align:left;padding:12px;border:0;background:#263129;color:#e8f0e8;font-size:15px;font-weight:700;cursor:pointer;min-height:48px;", title + "  ▾");
+    var bd = el("div", "display:none;padding:10px 12px;");
+    lines.forEach(function (t, i) {
+      bd.appendChild(el("div", "font-size:14px;line-height:1.45;margin:5px 0;", numbered ? (i + 1) + ". " + t : "• " + t));
+    });
+    hd.onclick = function () {
+      var open = bd.style.display !== "none";
+      bd.style.display = open ? "none" : "block";
+      hd.textContent = title + (open ? "  ▾" : "  ▴");
+    };
+    wrap.appendChild(hd); wrap.appendChild(bd);
+    body.appendChild(wrap);
+  }
+  function howToUi() {
+    head("📖 How-to guides — every feature, step by step");
+    line("Tap a guide to open it. Plain steps, no fine print — the safety and privacy cards at the bottom are worth one read.");
+    HOWTO.forEach(function (c) { howCard(c.title, c.steps, true); });
+    howCard("🛡️ Your safety", [
+      "Blocking a driver cuts their access to your location instantly — the moment you block, they stop seeing you, everywhere in RoadHouse.",
+      "Use “End now” any time, for any reason. You never owe anyone your location.",
+      "Something wrong with another driver, a pin, or a listing? Use the report option on it — reports are how bad actors get removed.",
+      "Meet a mechanic or helper somewhere public when you can, and tell a friend where you are.",
+      "RoadHouse is NOT an emergency service. In danger, call 911 first — then use SOS to alert your people."], false);
+    howCard("🔐 Your privacy", [
+      "No route history. RoadHouse never stores where you've been — only your current point, and only while a session is running.",
+      "When a session ends (you end it, or the clock does), your point is deleted.",
+      "Approximate means approximate: for friends on Approximate, the point is roughened to about a mile BEFORE it's stored — the exact spot never reaches the server for them.",
+      "Inside your home zone your exact spot is never stored at all.",
+      "Your location is never sold or shared with advertisers or data brokers. Earnings, mileage and tax data never leave your phone — this panel doesn't even read them."], false);
+  }
+
   function mainUi() {
+    howToUi();
     // Notices first (poll drain — also the push fallback record)
     act("locPollNotices", {}).then(function (r) {
       (r.notices || []).forEach(function (n) { line("🔔 " + n.text); });
