@@ -993,7 +993,7 @@
   }
   function mount() {
     var pill = el("button",
-      "position:fixed;right:12px;bottom:150px;z-index:9998;padding:10px 14px;border:0;border-radius:999px;background:#2e7d32;color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer;",
+      "position:fixed;right:12px;bottom:184px;z-index:9998;padding:10px 14px;border:0;border-radius:999px;background:#2e7d32;color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer;",
       "📍 Sharing");
     panel = el("div",
       "position:fixed;inset:auto 0 0 0;max-height:75vh;overflow:auto;z-index:9999;background:#1c2420;color:#e8f0e8;padding:16px;border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.5);display:none;");
