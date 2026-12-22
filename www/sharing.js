@@ -271,7 +271,7 @@
       text: "Broken down? Drop a help pin — only your friends and fleet can see it. When somebody offers help and you accept them, they alone get your exact vehicle spot. The pin dies on its own after 2 hours, or end it the moment you're rolling.",
       target: "Drop help pin where my vehicle is" },
     { icon: "🔧", title: "Mechanics & tow — verified help",
-      text: "The directory lists mobile mechanics and tow operators who carry the badge “ID, business & insurance verified”. Share a breakdown pin with ONE of them, message inside the app, and follow their “on my way / arrived / done” updates. You pay them directly; RoadHouse just makes the connection.",
+      text: "The directory lists mobile mechanics and tow operators who carry the badge “ID, business & insurance verified”. Established businesses earn it with their business website and reviews — no background check. New and individual operators earn it with ID, business and insurance checks plus a background check. Share a breakdown pin with ONE of them, message inside the app, and follow their “on my way / arrived / done” updates. You pay them directly; RoadHouse just makes the connection.",
       target: "Find verified help near me" },
     { icon: "🚗", title: "Parked-car pin — only on your phone",
       text: "Big lot, long day? Save where you parked. That pin never leaves this phone — it's not uploaded, not shared, not logged. It stays until you clear it or save a new one.",
@@ -335,7 +335,7 @@
       "Head over, help out, done. The pin closes when they end it."] },
     { title: "🔧 How to get a mechanic or tow truck", steps: [
       "Tap “Find verified help near me” under “Mobile mechanics & tow”.",
-      "Look for the badge: “ID, business & insurance verified”. Prices on a profile are set by the mechanic/tow operator themselves.",
+      "Look for the badge: “ID, business & insurance verified”. An established business earns it with its website and reviews; a new or individual operator earns it with ID, business and insurance checks plus a background check. Prices on a profile are set by the mechanic/tow operator themselves.",
       "Tap “Share my breakdown pin with…” on the one you pick. Only that business gets your vehicle spot.",
       "Message them right here in the app (your real number is never shown), and watch for “on my way”, “arrived”, “done”.",
       "When the job's done, tap “End job pin”. You can leave a review after a real job."] },
@@ -902,9 +902,10 @@
   }
   function listingForm() {
     head("List my mechanic / tow business");
+    line("Two ways to get listed — pick the one that fits you. Established business with a website and reviews? You're verified on that proof: we check your business website and your reviews, and the background check is waived. New or an individual operator? Verification is a government ID, proof of your business, current liability insurance, and a background check (with your written consent). An established business with no website or no findable reviews uses the individual path.");
     var myId = lsGet("rh.loc.myMechId", null);
     if (myId) {
-      line("Your listing ID is " + myId + " (your badge — “ID, business & insurance verified” — appears once your ID, business and insurance are verified; a background check is also required before your listing goes live).");
+      line("Your listing ID is " + myId + " (your badge — “ID, business & insurance verified” — appears once you're verified. Established business? We verify you from your business website and reviews, and the background check is waived. New or individual operator? Verification is your ID, business and insurance documents plus a background check. Either way, your listing goes live once verification is done).");
       btn("Set myself AVAILABLE now", "#2e7d32", function () {
         act("mechSetAvailability", { mechanicId: myId, status: "available" }).then(function () { line("You're shown as available (self-reported, expires in 4h)."); })
           .catch(function (e) { err(e.message); });
@@ -918,6 +919,17 @@
     var trade = el("select", INP);
     ["mechanic", "tow"].forEach(function (t) { var o = el("option", "", t); o.value = t; trade.appendChild(o); });
     body.appendChild(trade);
+    line("Are you an established business with a website & reviews?");
+    var track = el("select", INP);
+    [["established", "Yes — established business (verify me by my website & reviews, no background check)"],
+     ["individual", "No — new / individual operator (ID, business & insurance checks + background check)"]
+    ].forEach(function (pair) { var o = el("option", "", pair[1]); o.value = pair[0]; track.appendChild(o); });
+    body.appendChild(track);
+    var website = el("input", INP); website.placeholder = "Business website (established businesses)"; body.appendChild(website);
+    line("Where are your reviews? (established businesses)");
+    var reviewSrc = el("select", INP);
+    ["Google", "Facebook", "Yelp", "Other", "No reviews yet"].forEach(function (t) { var o = el("option", "", t); o.value = t; reviewSrc.appendChild(o); });
+    body.appendChild(reviewSrc);
     line("Services (tap all you offer):");
     MECH_SERVICES.concat(TOW_SERVICES).filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (s) {
       var b = el("button", BTN2 + "background:" + (listServices[s] ? "#2e7d32" : "#37474f") + ";color:#fff;", s);
@@ -935,12 +947,17 @@
       withPos(function (pos) {
         act("mechCreateListing", {
           businessName: biz.value, displayName: displayName || biz.value, trade: trade.value,
+          verificationTrack: track.value, website: website.value, reviewSource: reviewSrc.value,
           services: Object.keys(listServices).filter(function (k) { return listServices[k]; }),
           baseLat: pos.coords.latitude, baseLng: pos.coords.longitude,
           radiusMi: parseFloat(rad.value) || 25, areaLabel: area.value, priceMenu: menu
         }).then(function (r) {
           lsSet("rh.loc.myMechId", r.mechanicId);
-          line("Listing created, verification pending. It appears in the directory once verified.");
+          if (track.value === "established") {
+            line("Listing created. We'll verify your business from your website and reviews — no background check — and it appears in the directory once that check is done.");
+          } else {
+            line("Listing created, verification pending. It appears in the directory once your ID, business and insurance are verified and your background check is complete.");
+          }
           render();
         }).catch(function (e) { err(e.message); });
       });
